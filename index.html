@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交互スイッチの3つのしくみ</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #f0ede8; font-family: "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif; padding: 20px; }
+.page { background: #fff; border: 3px solid #222; border-radius: 12px; padding: 20px; max-width: 860px; margin: 0 auto; box-shadow: 6px 6px 0 #222; }
+.title-bar { border: 3px solid #222; border-radius: 8px; padding: 10px 16px; text-align: center; margin-bottom: 14px; background: #fff9e6; }
+.title-bar h1 { font-size: 20px; font-weight: 700; }
+.title-bar p { font-size: 12px; color: #555; margin-top: 3px; }
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; background: #f5f5f2; border: 2px solid #ccc; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+.btn { padding: 7px 16px; border-radius: 6px; border: 2px solid #222; background: #fff; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.btn:hover { background: #222; color: #fff; }
+.btn.active { background: #222; color: #fff; }
+.speed-label { font-size: 12px; font-weight: 700; color: #444; }
+input[type=range] { width: 110px; cursor: pointer; accent-color: #222; }
+#speed-val { font-size: 13px; font-weight: 700; color: #007aff; min-width: 36px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.card { border: 2.5px solid #222; border-radius: 10px; overflow: hidden; box-shadow: 3px 3px 0 #222; }
+.card-head { background: #222; color: #fff; padding: 7px 12px; font-size: 13px; font-weight: 700; }
+.card-body { padding: 10px; }
+.svg-wrap { display: flex; justify-content: center; }
+.leds { display: flex; justify-content: space-around; align-items: center; padding: 8px 12px 4px; }
+.led-group { text-align: center; }
+.led { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid #555; margin: 0 auto 3px; background: #eee; }
+.led.on-L { background: #ff3b2f; box-shadow: 0 0 12px #ff3b2f; }
+.led.on-R { background: #007aff; box-shadow: 0 0 12px #007aff; }
+.led-label { font-size: 11px; font-weight: 700; color: #333; }
+.arrow-ind { font-size: 15px; font-weight: 700; color: #333; min-width: 48px; text-align: center; }
+.desc { font-size: 11px; color: #444; padding: 4px 8px 8px 22px; line-height: 1.6; }
+.footer { text-align: center; margin-top: 12px; font-size: 11px; color: #999; border-top: 1.5px dashed #ccc; padding-top: 8px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="title-bar">
+    <h1>交互スイッチの3つのしくみ</h1>
+    <p>左右のLEDが交互に点灯するスイッチのメカニズムを学ぼう！</p>
+  </div>
+
+  <div class="controls">
+    <button class="btn active" id="btn-play" onclick="togglePlay()">一時停止</button>
+    <button class="btn" onclick="stepOnce()">1ステップ</button>
+    <span class="speed-label">速さ：</span>
+    <button class="btn" onclick="setSpeed(0.3)">ゆっくり</button>
+    <button class="btn" onclick="setSpeed(1)">普通</button>
+    <button class="btn" onclick="setSpeed(2.5)">はやい</button>
+    <input type="range" min="0.1" max="4" step="0.1" value="1" id="speed-slider" oninput="setSpeedSlider(this.value)">
+    <span id="speed-val">x1.0</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-head">① カム式交互スイッチ</div>
+      <div class="card-body">
+        <div class="svg-wrap"><canvas id="cam-canvas" width="180" height="155"></canvas></div>
+        <div class="leds">
+          <div class="led-group"><div id="cam-ledL" class="led"></div><div class="led-label">左LED</div></div>
+          <div class="arrow-ind" id="cam-arrow">—</div>
+          <div class="led-group"><div id="cam-ledR" class="led"></div><div class="led-label">右LED</div></div>
+        </div>
+        <ul class="desc">
+          <li>回転軸に2つの突起（カム）がある</li>
+          <li>突起が左右の接点を交互に押す</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">② クランク＋レバー式</div>
+      <div class="card-body">
+        <div class="svg-wrap"><canvas id="crank-canvas" width="180" height="155"></canvas></div>
+        <div class="leds">
+          <div class="led-group"><div id="cr-ledL" class="led"></div><div class="led-label">左LED</div></div>
+          <div class="arrow-ind" id="cr-arrow">—</div>
+          <div class="led-group"><div id="cr-ledR" class="led"></div><div class="led-label">右LED</div></div>
+        </div>
+        <ul class="desc">
+          <li>クランクの回転でレバーが左右に傾く</li>
+          <li>レバー端が左右の接点を押す</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">③ 振り子式交互スイッチ</div>
+      <div class="card-body">
+        <div class="svg-wrap"><canvas id="pend-canvas" width="180" height="155"></canvas></div>
+        <div class="leds">
+          <div class="led-group"><div id="pend-ledL" class="led"></div><div class="led-label">左LED</div></div>
+          <div class="arrow-ind" id="pend-arrow">—</div>
+          <div class="led-group"><div id="pend-ledR" class="led"></div><div class="led-label">右LED</div></div>
+        </div>
+        <ul class="desc">
+          <li>振り子がゆっくり左右に揺れる</li>
+          <li>先端が左右の接点に触れる</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">赤＝左LED点灯中 ／ 青＝右LED点灯中 ／ 小学生向け理科教材</div>
+</div>
+
+<script>
+var playing = true;
+var speed = 1;
+var angle = 0;
+
+function togglePlay() {
+  playing = !playing;
+  var btn = document.getElementById('btn-play');
+  btn.textContent = playing ? '一時停止' : '再生';
+  if (playing) btn.classList.add('active');
+  else btn.classList.remove('active');
+}
+
+function stepOnce() {
+  if (playing) togglePlay();
+  angle += 5;
+  drawAll();
+}
+
+function setSpeed(s) {
+  speed = s;
+  document.getElementById('speed-slider').value = s;
+  document.getElementById('speed-val').textContent = 'x' + s.toFixed(1);
+}
+
+function setSpeedSlider(v) {
+  speed = parseFloat(v);
+  document.getElementById('speed-val').textContent = 'x' + speed.toFixed(1);
+}
+
+function setLEDs(prefix, leftOn) {
+  document.getElementById(prefix + 'ledL').className = 'led' + (leftOn ? ' on-L' : '');
+  document.getElementById(prefix + 'ledR').className = 'led' + (!leftOn ? ' on-R' : '');
+  var arrow = document.getElementById(prefix + 'arrow');
+  arrow.innerHTML = leftOn
+    ? '<span style="color:#ff3b2f">●</span> ←'
+    : '→ <span style="color:#007aff">●</span>';
+}
+
+function drawCam(deg) {
+  var c = document.getElementById('cam-canvas');
+  var ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 180, 155);
+  var cx = 90, cy = 78, r = deg * Math.PI / 180;
+  ctx.strokeStyle = '#bbb'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(cx, 15); ctx.lineTo(cx, 135); ctx.stroke();
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(r);
+  ctx.fillStyle = '#f5c842'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 21, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e8a800'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(-21, 0, 8, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(21, 0, 8, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = '#c00'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(40, cy); ctx.lineTo(62, cy); ctx.stroke();
+  ctx.fillStyle = '#ff3b2f'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(40, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#00c'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(118, cy); ctx.lineTo(140, cy); ctx.stroke();
+  ctx.fillStyle = '#007aff'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(140, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c00'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('左接点', 22, 96);
+  ctx.fillStyle = '#00c'; ctx.fillText('右接点', 122, 96);
+  ctx.fillStyle = '#333'; ctx.fillText('カム', 78, 56);
+  setLEDs('cam-', Math.cos(r) < 0);
+}
+
+function drawCrank(deg) {
+  var c = document.getElementById('crank-canvas');
+  var ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 180, 155);
+  var ax = 90, ay = 48, r = deg * Math.PI / 180;
+  var pinX = ax + Math.sin(r) * 32, pinY = ay - Math.cos(r) * 32;
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(pinX, pinY); ctx.stroke();
+  ctx.fillStyle = '#666'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(ax, ay, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#f5c842';
+  ctx.beginPath(); ctx.arc(pinX, pinY, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#aaa'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pinX, pinY); ctx.lineTo(90, 102); ctx.stroke();
+  ctx.save();
+  ctx.translate(90, 102); ctx.rotate(Math.sin(r) * 22 * Math.PI / 180);
+  ctx.fillStyle = '#bbb'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(-54, -4, 108, 8, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff3b2f';
+  ctx.beginPath(); ctx.arc(-46, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#007aff';
+  ctx.beginPath(); ctx.arc(46, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#fee'; ctx.strokeStyle = '#c00'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(22, 96, 8, 12, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#eef'; ctx.strokeStyle = '#00c';
+  ctx.beginPath(); ctx.roundRect(150, 96, 8, 12, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c00'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('左', 15, 118);
+  ctx.fillStyle = '#00c'; ctx.fillText('右', 152, 118);
+  setLEDs('cr-', Math.sin(r) < 0);
+}
+
+function drawPendulum(deg) {
+  var c = document.getElementById('pend-canvas');
+  var ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 180, 155);
+  var px = 90, py = 22;
+  var pa = Math.sin(deg * Math.PI / 180 * 2) * 40 * Math.PI / 180;
+  var bx = px + Math.sin(pa) * 76, by = py + Math.cos(pa) * 76;
+  ctx.fillStyle = '#888'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(82, 14, 16, 10, 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#555';
+  ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#ddd'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.arc(px, py, 90, 0.5, Math.PI - 0.5); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fee'; ctx.strokeStyle = '#c00'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(28, 80, 10, 38, 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ff3b2f'; ctx.strokeStyle = '#222';
+  ctx.beginPath(); ctx.arc(33, 84, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#eef'; ctx.strokeStyle = '#00c'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(142, 80, 10, 38, 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#007aff'; ctx.strokeStyle = '#222';
+  ctx.beginPath(); ctx.arc(147, 84, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#444'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.fillStyle = '#f5c842'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(bx, by, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c00'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('左接点', 16, 130);
+  ctx.fillStyle = '#00c'; ctx.fillText('右接点', 128, 130);
+  setLEDs('pend-', pa < 0);
+}
+
+function drawAll() {
+  drawCam(angle);
+  drawCrank(angle);
+  drawPendulum(angle);
+}
+
+setInterval(function() {
+  if (playing) {
+    angle = (angle + 1.5 * speed) % 360;
+    drawAll();
+  }
+}, 16);
+
+drawAll();
+</script>
+</body>
+</html>
+
+ 
